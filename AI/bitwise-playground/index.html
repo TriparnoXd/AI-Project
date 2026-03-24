@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitwise Playground - AI Code Assistant</title>
+    <!-- Modern professional fonts: Fira Code for editor, Inter for UI -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="toolbar">
+        <div class="brand">Bitwise Playground</div>
+        <div class="controls">
+            <div class="api-key-container">
+                <input type="password" id="gemini-api-key" placeholder="Enter Gemini API Key" class="api-input" />
+                <button id="save-key-btn" class="secondary-btn">Save</button>
+            </div>
+            <div class="mode-toggle">
+                <label for="mode-select">Mode:</label>
+                <select id="mode-select">
+                    <option value="autocomplete">Autocomplete (Micro)</option>
+                    <option value="generation">Generation (Macro)</option>
+                </select>
+            </div>
+            <button id="trigger-agent-btn" class="primary-btn">Trigger Agent</button>
+        </div>
+    </header>
+    
+    <main class="workspace">
+        <section class="pane left-pane">
+            <div class="pane-header">Editor</div>
+            <div class="editor-container">
+                <div id="ghost-text-overlay" class="editor-overlay"></div>
+                <textarea id="code-editor" class="editor-textarea" spellcheck="false" placeholder="# Type your Python code here..."></textarea>
+            </div>
+        </section>
+        
+        <div class="splitter"></div>
+
+        <section class="pane right-pane">
+            <div class="pane-header">Brain / BFS Visualizer</div>
+            <div id="tree-container" class="visualizer-container">
+                <!-- BFS Tree nodes will be rendered here dynamically -->
+            </div>
+        </section>
+    </main>
+    
+    <script src="app.js"></script>
+</body>
+</html>

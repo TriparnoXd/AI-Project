@@ -1,0 +1,302 @@
+:root {
+    /* VS Code inspired dark mode color palette */
+    --bg-main: #1e1e1e;
+    --bg-toolbar: #2d2d2d;
+    --bg-pane-header: #252526;
+    --text-primary: #cccccc;
+    --text-muted: #858585;
+    --border-color: #3e3e42;
+    --accent-color: #007acc;
+    --accent-hover: #005f9e;
+    --font-code: 'Fira Code', monospace;
+    --font-ui: 'Inter', sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Header & Toolbar */
+.toolbar {
+    background-color: var(--bg-toolbar);
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.brand {
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: #ffffff;
+    letter-spacing: 0.02em;
+}
+
+.controls {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.api-key-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.api-input {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-family: var(--font-code);
+    font-size: 0.85rem;
+    outline: none;
+    width: 200px;
+}
+
+.api-input:focus {
+    border-color: var(--accent-color);
+}
+
+.secondary-btn {
+    background-color: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-size: 0.8rem;
+    transition: all 0.2s;
+}
+
+.secondary-btn:hover {
+    background-color: #3e3e42;
+}
+
+.mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+select {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    outline: none;
+    cursor: pointer;
+}
+
+select:focus {
+    border-color: var(--accent-color);
+}
+
+.primary-btn {
+    background-color: var(--accent-color);
+    color: #ffffff;
+    border: none;
+    padding: 7px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: var(--font-ui);
+    font-weight: 500;
+    font-size: 0.85rem;
+    transition: background-color 0.2s ease;
+}
+
+.primary-btn:hover {
+    background-color: var(--accent-hover);
+}
+
+.primary-btn:active {
+    transform: translateY(1px);
+}
+
+/* Main Workspace */
+.workspace {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+/* Panes */
+.pane {
+    display: flex;
+    flex-direction: column;
+}
+
+.left-pane {
+    flex: 1; /* Initial 50% split handled by flex: 1 on both panes */
+}
+
+.right-pane {
+    flex: 1;
+    background-color: #1a1a1a;
+}
+
+.pane-header {
+    background-color: var(--bg-pane-header);
+    padding: 8px 15px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-color);
+}
+
+/* Editor Specifics */
+.editor-container {
+    flex: 1;
+    position: relative;
+    background-color: transparent;
+    overflow: hidden;
+}
+
+.editor-textarea, .editor-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    font-family: var(--font-code);
+    font-size: 14px;
+    line-height: 1.6;
+    border: none;
+    outline: none;
+    resize: none;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-y: auto;
+    overflow-x: hidden;
+    margin: 0;
+}
+
+.editor-textarea {
+    color: transparent; /* Text is transparent so overlay shows through */
+    caret-color: #d4d4d4; /* Keep the blinking cursor visible */
+    background-color: transparent;
+    z-index: 2;
+}
+
+.editor-overlay {
+    color: #d4d4d4;
+    background-color: transparent;
+    z-index: 1;
+    pointer-events: none; /* Let clicks pass through to textarea */
+}
+
+.ghost-text {
+    color: #6b6b6b;
+}
+
+.editor-textarea::placeholder {
+    color: #555;
+}
+
+/* Splitter */
+.splitter {
+    width: 3px;
+    background-color: var(--border-color);
+    cursor: col-resize;
+    z-index: 10;
+    transition: background-color 0.2s;
+}
+
+.splitter:hover {
+    background-color: var(--accent-color);
+}
+
+/* Brain / Visualizer Specifics */
+.visualizer-container {
+    flex: 1;
+    position: relative;
+    overflow: auto;
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px;
+}
+
+.tree-status {
+    color: var(--text-muted);
+    font-size: 0.95rem;
+    font-style: italic;
+    margin-bottom: 5px;
+    text-align: center;
+    min-height: 22px;
+}
+
+.node-row {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.node {
+    background-color: #3c3c3c;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    padding: 15px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 140px;
+    max-width: 280px;
+    transition: all 0.3s ease;
+}
+
+.node.root-node {
+    background-color: #2d2d30;
+    border-color: #4a4a4a;
+    min-width: 200px;
+}
+
+.node-text {
+    font-family: var(--font-code);
+    font-size: 0.85rem;
+    color: #e4e4e4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.node-score {
+    font-size: 0.8rem;
+    color: #9cdcfe;
+    align-self: flex-end;
+    font-weight: 600;
+}
+
+.node.best {
+    border-color: #4caf50;
+    background-color: #2e4a30;
+    transform: scale(1.05);
+    box-shadow: 0 6px 15px rgba(76, 175, 80, 0.25);
+}

@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Best-First Search - Python Autocomplete</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* ============================================
+           Global Styles & CSS Variables
+           ============================================ */
+        :root {
+            --primary: #6366f1;
+            --primary-light: #818cf8;
+            --secondary: #0ea5e9;
+            --accent: #10b981;
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --bg-node: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #475569;
+            --highlight: #f59e0b;
+            --best-path: #22c55e;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* ============================================
+           Layout Structure
+           ============================================ */
+        .container {
+            display: flex;
+            min-height: 100vh;
+            min-width: 1000px;
+        }
+
+        /* Left Panel - Code Editor */
+        .editor-panel {
+            flex: 1;
+            padding: 24px;
+            background: var(--bg-dark);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .panel-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .panel-header .icon {
+            width: 32px;
+            height: 32px;
+            background: var(--primary);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+        }
+
+        .editor-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #codeEditor {
+            width: 100%;
+            height: 100%;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            font-family: 'Fira Code', 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            line-height: 1.6;
+            color: var(--text-primary);
+            resize: none;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        #codeEditor:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        #codeEditor::placeholder {
+            color: var(--text-secondary);
+        }
+
+        /* Autocomplete Dropdown */
+        .autocomplete-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-top: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            box-shadow: var(--shadow);
+            z-index: 100;
+            display: none;
+        }
+
+        .autocomplete-dropdown.show {
+            display: block;
+        }
+
+        .autocomplete-item {
+            padding: 10px 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background 0.15s;
+        }
+
+        .autocomplete-item:hover {
+            background: var(--bg-node);
+        }
+
+        .autocomplete-item.selected {
+            background: var(--primary);
+        }
+
+        .autocomplete-item .name {
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .autocomplete-item .type {
+            font-size: 11px;
+            padding: 2px 8px;
+            background: var(--bg-node);
+            border-radius: 4px;
+            color: var(--text-secondary);
+        }
+
+        .autocomplete-item .score {
+            margin-left: auto;
+            font-size: 12px;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Right Panel - Visualization */
+        .viz-panel {
+            flex: 1.2;
+            padding: 24px;
+            background: var(--bg-dark);
+            overflow-y: auto;
+        }
+
+        .viz-section {
+            background: var(--bg-card);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .viz-section h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .viz-section h3 i {
+            color: var(--primary-light);
+        }
+
+        /* Current Input Display */
+        .current-input {
+            font-family: 'Fira Code', monospace;
+            font-size: 1.5rem;
+            color: var(--highlight);
+            padding: 12px 16px;
+            background: var(--bg-node);
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        .current-input span {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        /* Algorithm Steps */
+        .algorithm-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .step {
+            padding: 10px 14px;
+            background: var(--bg-node);
+            border-radius: 6px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0.6;
+            transition: opacity 0.2s, transform 0.2s;
+        }
+
+        .step.active {
+            opacity: 1;
+            background: var(--primary);
+            transform: translateX(4px);
+        }
+
+        .step.completed {
+            opacity: 1;
+            border-left: 3px solid var(--accent);
+        }
+
+        .step-number {
+            width: 24px;
+            height: 24px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        /* Frontier Queue */
+        .frontier-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            min-height: 60px;
+            padding: 12px;
+            background: var(--bg-node);
+            border-radius: 8px;
+        }
+
+        .frontier-node {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            padding: 8px 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .frontier-node.best {
+            border-color: var(--best-path);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .frontier-node .node-name {
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        .frontier-node .node-heuristic {
+            font-size: 11px;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Explored Nodes */
+        .explored-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .explored-node {
+            background: var(--bg-node);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-family: 'Fira Code', monospace;
+            opacity: 0.7;
+            position: relative;
+        }
+
+        .explored-node::after {
+            content: attr(data-score);
+            position: absolute;
+            top: -8px;
+            right: -4px;
+            font-size: 9px;
+            background: var(--secondary);
+            color: white;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+
+        /* Search Tree Visualization */
+        .tree-container {
+            overflow-x: auto;
+            padding: 16px 0;
+        }
+
+        .tree-level {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .tree-node {
+            background: var(--bg-node);
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px 18px;
+            text-align: center;
+            min-width: 100px;
+            transition: all 0.3s;
+        }
+
+        .tree-node.current-best {
+            border-color: var(--highlight);
+            background: rgba(245, 158, 11, 0.1);
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .tree-node.in-path {
+            border-color: var(--best-path);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .tree-node .name {
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .tree-node .heuristic {
+            font-size: 12px;
+            color: var(--accent);
+        }
+
+        .tree-node .heuristic i {
+            margin-right: 4px;
+        }
+
+        /* Final Results */
+        .results-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .result-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--bg-node);
+            border-radius: 8px;
+            border-left: 3px solid var(--border-color);
+        }
+
+        .result-item.rank-1 {
+            border-left-color: var(--best-path);
+            background: rgba(34, 197, 94, 0.1);
+        }
+
+        .result-item.rank-2 {
+            border-left-color: var(--highlight);
+        }
+
+        .result-item.rank-3 {
+            border-left-color: var(--secondary);
+        }
+
+        .result-rank {
+            width: 28px;
+            height: 28px;
+            background: var(--primary);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+        }
+
+        .result-name {
+            font-family: 'Fira Code', monospace;
+            font-weight: 500;
+            flex: 1;
+        }
+
+        .result-score {
+            font-size: 13px;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .result-type {
+            font-size: 11px;
+            padding: 3px 8px;
+            background: var(--bg-card);
+            border-radius: 4px;
+            color: var(--text-secondary);
+        }
+
+        /* Heuristic Breakdown */
+        .heuristic-breakdown {
+            margin-top: 12px;
+            padding: 12px;
+            background: var(--bg-node);
+            border-radius: 8px;
+        }
+
+        .heuristic-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .heuristic-row:last-child {
+            border-bottom: none;
+            font-weight: 600;
+        }
+
+        .heuristic-label {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .heuristic-value {
+            font-size: 13px;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 16px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            .editor-panel, .viz-panel {
+                flex: none;
+                width: 100%;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-dark);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Left Panel: Code Editor -->
+        <div class="editor-panel">
+            <div class="panel-header">
+                <div class="icon"><i class="fas fa-code"></i></div>
+                <h2>Python Code Editor</h2>
+            </div>
+            <div class="editor-container">
+                <textarea
+                    id="codeEditor"
+                    placeholder="# Start typing Python code...&#10;# Try typing: list, dict, array, set, tuple&#10;# Or use collections like defaultdict, deque&#10;&#10;my_"
+                    spellcheck="false"
+                ></textarea>
+                <div class="autocomplete-dropdown" id="autocompleteDropdown"></div>
+            </div>
+        </div>
+
+        <!-- Right Panel: Visualization -->
+        <div class="viz-panel">
+            <!-- Current Input -->
+            <div class="viz-section">
+                <h3><i class="fas fa-keyboard"></i> Current Input</h3>
+                <div class="current-input">
+                    <span>Searching for:</span> <strong id="currentWord">""</strong>
+                </div>
+            </div>
+
+            <!-- Algorithm Steps -->
+            <div class="viz-section">
+                <h3><i class="fas fa-cogs"></i> Algorithm Steps</h3>
+                <div class="algorithm-steps" id="algorithmSteps">
+                    <div class="step" data-step="1">
+                        <span class="step-number">1</span>
+                        <span>Extract current word from cursor position</span>
+                    </div>
+                    <div class="step" data-step="2">
+                        <span class="step-number">2</span>
+                        <span>Initialize all completion candidates</span>
+                    </div>
+                    <div class="step" data-step="3">
+                        <span class="step-number">3</span>
+                        <span>Calculate heuristic for each candidate</span>
+                    </div>
+                    <div class="step" data-step="4">
+                        <span class="step-number">4</span>
+                        <span>Sort candidates by heuristic (best-first)</span>
+                    </div>
+                    <div class="step" data-step="5">
+                        <span class="step-number">5</span>
+                        <span>Select top suggestions</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Frontier (Priority Queue) -->
+            <div class="viz-section">
+                <h3><i class="fas fa-layer-group"></i> Frontier (Priority Queue)</h3>
+                <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+                    Candidates sorted by heuristic value (highest first)
+                </p>
+                <div class="frontier-container" id="frontierContainer">
+                    <span style="color: var(--text-secondary); font-style: italic;">
+                        Type in the editor to see candidates...
+                    </span>
+                </div>
+            </div>
+
+            <!-- Heuristic Breakdown -->
+            <div class="viz-section">
+                <h3><i class="fas fa-calculator"></i> Heuristic Calculation</h3>
+                <div id="heuristicBreakdown">
+                    <p style="color: var(--text-secondary); font-style: italic; font-size: 13px;">
+                        Select a node to see heuristic breakdown
+                    </p>
+                </div>
+            </div>
+
+            <!-- Top Results -->
+            <div class="viz-section">
+                <h3><i class="fas fa-trophy"></i> Top Suggestions</h3>
+                <div class="results-container" id="resultsContainer">
+                    <p style="color: var(--text-secondary); font-style: italic; font-size: 13px;">
+                        Start typing to see suggestions...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="legend">
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--best-path);"></div>
+                    <span>Best Match</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--highlight);"></div>
+                    <span>Current Best</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--primary);"></div>
+                    <span>In Frontier</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: var(--secondary);"></div>
+                    <span>Explored</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================
+         * PYTHON COMPLETIONS DATA MODEL
+         * ============================================
+         * Each completion has:
+         * - name: The completion text
+         * - type: Category (built-in, module, concept, etc.)
+         * - baseWeight: Predefined relevance weight
+         * - description: Brief description of the construct
+         */
+        const completions = [
+            { name: "list", type: "built-in", baseWeight: 10, description: "Mutable sequence type" },
+            { name: "dict", type: "built-in", baseWeight: 10, description: "Key-value mapping" },
+            { name: "set", type: "built-in", baseWeight: 9, description: "Unordered unique collection" },
+            { name: "tuple", type: "built-in", baseWeight: 9, description: "Immutable sequence" },
+            { name: "array", type: "module", baseWeight: 8, description: "Typed array from array module" },
+            { name: "frozenset", type: "built-in", baseWeight: 7, description: "Immutable set" },
+            { name: "defaultdict", type: "collections", baseWeight: 6, description: "Dict with default factory" },
+            { name: "deque", type: "collections", baseWeight: 6, description: "Double-ended queue" },
+            { name: "OrderedDict", type: "collections", baseWeight: 5, description: "Dict preserving order" },
+            { name: "Counter", type: "collections", baseWeight: 5, description: "Counting dict subclass" },
+            { name: "heapq", type: "module", baseWeight: 5, description: "Heap queue algorithm" },
+            { name: "bisect", type: "module", baseWeight: 4, description: "Array bisection" },
+            { name: "numpy.array", type: "external", baseWeight: 5, description: "NumPy ndarray" },
+            { name: "numpy.ndarray", type: "external", baseWeight: 4, description: "NumPy array type" },
+            { name: "pandas.DataFrame", type: "external", baseWeight: 4, description: "Pandas DataFrame" },
+            { name: "list comprehension", type: "syntax", baseWeight: 8, description: "[x for x in iterable]" },
+            { name: "dict comprehension", type: "syntax", baseWeight: 7, description: "{k:v for k,v in ...}" },
+            { name: "set comprehension", type: "syntax", baseWeight: 6, description: "{x for x in iterable}" },
+            { name: "generator", type: "syntax", baseWeight: 6, description: "(x for x in iterable)" },
+            { name: "hashmap", type: "concept", baseWeight: 7, description: "Concept: key-value store" },
+            { name: "linked_list", type: "concept", baseWeight: 4, description: "Linked list structure" },
+            { name: "stack", type: "concept", baseWeight: 5, description: "LIFO data structure" },
+            { name: "queue", type: "concept", baseWeight: 5, description: "FIFO data structure" },
+            { name: "tree", type: "concept", baseWeight: 4, description: "Hierarchical structure" },
+            { name: "graph", type: "concept", baseWeight: 4, description: "Network structure" }
+        ];
+
+        /**
+         * ============================================
+         * BEST-FIRST SEARCH IMPLEMENTATION
+         * ============================================
+         *
+         * Best-First Search is a greedy search algorithm that always expands
+         * the node with the best (highest) heuristic value first.
+         *
+         * In our context:
+         * - Each node represents a completion candidate
+         * - The heuristic combines:
+         *   1. Base relevance weight (how common/important is this construct?)
+         *   2. String similarity with current input
+         *   3. Prefix match bonus (stronger signal for exact prefix matches)
+         *   4. Length penalty (prefer shorter completions for same score)
+         */
+
+        /**
+         * Calculate Levenshtein distance between two strings
+         * This measures the minimum edits needed to transform one string to another
+         */
+        function levenshteinDistance(str1, str2) {
+            const m = str1.length;
+            const n = str2.length;
+
+            // Create a 2D array to store distances
+            const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+
+            // Initialize base cases
+            for (let i = 0; i <= m; i++) dp[i][0] = i;
+            for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+            // Fill in the rest
+            for (let i = 1; i <= m; i++) {
+                for (let j = 1; j <= n; j++) {
+                    if (str1[i - 1] === str2[j - 1]) {
+                        dp[i][j] = dp[i - 1][j - 1];
+                    } else {
+                        dp[i][j] = 1 + Math.min(
+                            dp[i - 1][j],     // deletion
+                            dp[i][j - 1],     // insertion
+                            dp[i - 1][j - 1]  // substitution
+                        );
+                    }
+                }
+            }
+
+            return dp[m][n];
+        }
+
+        /**
+         * Calculate string similarity score (0 to 1)
+         * Higher score means more similar
+         */
+        function stringSimilarity(input, candidate) {
+            const inputLower = input.toLowerCase();
+            const candidateLower = candidate.toLowerCase();
+
+            // Exact match
+            if (inputLower === candidateLower) return 1.0;
+
+            // Check if input is a prefix
+            if (candidateLower.startsWith(inputLower)) {
+                // Strong bonus for prefix match, scaled by how much of the candidate we've typed
+                return 0.8 + (inputLower.length / candidateLower.length) * 0.2;
+            }
+
+            // Check if input is a substring
+            if (candidateLower.includes(inputLower)) {
+                return 0.5 + (inputLower.length / candidateLower.length) * 0.3;
+            }
+
+            // Use Levenshtein distance for fuzzy matching
+            const distance = levenshteinDistance(inputLower, candidateLower);
+            const maxLen = Math.max(inputLower.length, candidateLower.length);
+            return Math.max(0, 1 - (distance / maxLen));
+        }
+
+        /**
+         * Calculate the heuristic value for a completion candidate
+         *
+         * Heuristic = baseWeight + similarityScore * 10 + prefixBonus + recencyBonus
+         *
+         * This prioritizes:
+         * 1. Candidates that start with or contain the input string
+         * 2. Common constructs (higher base weight)
+         * 3. Exact or close matches
+         */
+        function calculateHeuristic(input, candidate) {
+            const similarity = stringSimilarilarity(input, candidate.name);
+            const inputLower = input.toLowerCase();
+            const nameLower = candidate.name.toLowerCase();
+
+            // Base score from similarity (scaled by 10 for weight)
+            let score = candidate.baseWeight + (similarity * 10);
+
+            // Prefix bonus: strong signal that this is what user wants
+            let prefixBonus = 0;
+            if (nameLower.startsWith(inputLower) && inputLower.length > 0) {
+                prefixBonus = 5; // Significant bonus for prefix match
+            }
+
+            // Substring bonus
+            let substringBonus = 0;
+            if (nameLower.includes(inputLower) && inputLower.length > 0 && !nameLower.startsWith(inputLower)) {
+                substringBonus = 2;
+            }
+
+            // Length penalty: prefer shorter completions when scores are similar
+            const lengthPenalty = candidate.name.length * 0.05;
+
+            // Type bonus: built-ins are more likely to be what user wants
+            let typeBonus = 0;
+            if (candidate.type === 'built-in') typeBonus = 2;
+            else if (candidate.type === 'syntax') typeBonus = 1.5;
+
+            const finalScore = score + prefixBonus + substringBonus + typeBonus - lengthPenalty;
+
+            return {
+                total: Math.round(finalScore * 100) / 100,
+                baseWeight: candidate.baseWeight,
+                similarity: Math.round(similarity * 100) / 100,
+                prefixBonus,
+                substringBonus,
+                typeBonus,
+                lengthPenalty: Math.round(lengthPenalty * 100) / 100
+            };
+        }
+
+        /**
+         * Best-First Search algorithm for autocomplete
+         *
+         * The algorithm:
+         * 1. Initialize all candidates as nodes with heuristic values
+         * 2. Sort nodes by heuristic (highest first) - this is the "best-first" part
+         * 3. Return nodes in order as suggestions
+         *
+         * Unlike pathfinding Best-First Search, we don't explore neighbors
+         * because each completion is independent. Instead, we use the heuristic
+         * to rank and order all possible completions.
+         */
+        function bestFirstSearch(input) {
+            if (!input || input.trim() === '') {
+                return {
+                    candidates: [],
+                    steps: ['waiting'],
+                    frontier: []
+                };
+            }
+
+            const trimmedInput = input.trim().toLowerCase();
+
+            // Step 1: Initialize all candidates
+            const candidates = completions.map(c => ({
+                ...c,
+                heuristic: calculateHeuristic(trimmedInput, c)
+            }));
+
+            // Step 2: Sort by heuristic (best-first ordering)
+            // This is the core of Best-First Search: always consider the best option first
+            candidates.sort((a, b) => b.heuristic.total - a.heuristic.total);
+
+            // Step 3: Filter to relevant candidates (threshold filtering)
+            const relevantCandidates = candidates.filter(c =>
+                c.heuristic.similarity > 0.1 ||
+                c.name.toLowerCase().includes(trimmedInput)
+            );
+
+            // Return top candidates and visualization data
+            return {
+                candidates: relevantCandidates.slice(0, 8),
+                allCandidates: candidates,
+                input: trimmedInput,
+                steps: ['extract', 'initialize', 'calculate', 'sort', 'select']
+            };
+        }
+
+        /**
+         * ============================================
+         * VISUALIZATION & UI UPDATE FUNCTIONS
+         * ============================================
+         */
+
+        // DOM elements
+        const codeEditor = document.getElementById('codeEditor');
+        const autocompleteDropdown = document.getElementById('autocompleteDropdown');
+        const currentWordEl = document.getElementById('currentWord');
+        const algorithmSteps = document.getElementById('algorithmSteps');
+        const frontierContainer = document.getElementById('frontierContainer');
+        const heuristicBreakdown = document.getElementById('heuristicBreakdown');
+        const resultsContainer = document.getElementById('resultsContainer');
+
+        // Current state
+        let currentWord = '';
+        let searchResults = null;
+        let selectedIndex = 0;
+
+        /**
+         * Extract the current word being typed at cursor position
+         */
+        function getCurrentWord(text, cursorPos) {
+            // Find the start of the current word
+            let start = cursorPos;
+            while (start > 0 && /[\w.]/.test(text[start - 1])) {
+                start--;
+            }
+            // Extract the word
+            return text.substring(start, cursorPos);
+        }
+
+        /**
+         * Update the algorithm steps visualization
+         */
+        function updateAlgorithmSteps(activeStep) {
+            const steps = algorithmSteps.querySelectorAll('.step');
+            steps.forEach((step, index) => {
+                step.classList.remove('active', 'completed');
+                if (index + 1 < activeStep) {
+                    step.classList.add('completed');
+                } else if (index + 1 === activeStep) {
+                    step.classList.add('active');
+                }
+            });
+        }
+
+        /**
+         * Update the frontier (priority queue) visualization
+         */
+        function updateFrontier(candidates) {
+            if (!candidates || candidates.length === 0) {
+                frontierContainer.innerHTML = '<span style="color: var(--text-secondary); font-style: italic;">Type in the editor to see candidates...</span>';
+                return;
+            }
+
+            frontierContainer.innerHTML = candidates.map((c, i) => `
+                <div class="frontier-node ${i === 0 ? 'best' : ''}" data-index="${i}">
+                    <span class="node-name">${c.name}</span>
+                    <span class="node-heuristic">h=${c.heuristic.total.toFixed(2)}</span>
+                </div>
+            `).join('');
+
+            // Add click handlers for detailed view
+            frontierContainer.querySelectorAll('.frontier-node').forEach(node => {
+                node.addEventListener('click', () => {
+                    const index = parseInt(node.dataset.index);
+                    showHeuristicBreakdown(candidates[index]);
+                });
+            });
+        }
+
+        /**
+         * Show detailed heuristic breakdown for a candidate
+         */
+        function showHeuristicBreakdown(candidate) {
+            const h = candidate.heuristic;
+            heuristicBreakdown.innerHTML = `
+                <div style="font-family: 'Fira Code', monospace; font-weight: 500; margin-bottom: 12px; font-size: 16px;">
+                    ${candidate.name}
+                    <span style="font-size: 11px; padding: 2px 8px; background: var(--bg-card); border-radius: 4px; margin-left: 8px; color: var(--text-secondary);">
+                        ${candidate.type}
+                    </span>
+                </div>
+                <div class="heuristic-breakdown">
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Base Weight</span>
+                        <span class="heuristic-value">${h.baseWeight.toFixed(1)}</span>
+                    </div>
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Similarity Score</span>
+                        <span class="heuristic-value">${h.similarity.toFixed(2)} × 10 = ${(h.similarity * 10).toFixed(2)}</span>
+                    </div>
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Prefix Bonus</span>
+                        <span class="heuristic-value">+${h.prefixBonus.toFixed(1)}</span>
+                    </div>
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Substring Bonus</span>
+                        <span class="heuristic-value">+${h.substringBonus.toFixed(1)}</span>
+                    </div>
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Type Bonus</span>
+                        <span class="heuristic-value">+${h.typeBonus.toFixed(1)}</span>
+                    </div>
+                    <div class="heuristic-row">
+                        <span class="heuristic-label">Length Penalty</span>
+                        <span class="heuristic-value">-${h.lengthPenalty.toFixed(2)}</span>
+                    </div>
+                    <div class="heuristic-row" style="border-top: 2px solid var(--primary); margin-top: 8px; padding-top: 8px;">
+                        <span class="heuristic-label" style="color: var(--text-primary);">Final Heuristic</span>
+                        <span class="heuristic-value" style="color: var(--accent);">${h.total.toFixed(2)}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Update the top suggestions display
+         */
+        function updateResults(candidates) {
+            if (!candidates || candidates.length === 0) {
+                resultsContainer.innerHTML = '<p style="color: var(--text-secondary); font-style: italic; font-size: 13px;">Start typing to see suggestions...</p>';
+                return;
+            }
+
+            const topCandidates = candidates.slice(0, 5);
+            resultsContainer.innerHTML = topCandidates.map((c, i) => `
+                <div class="result-item rank-${i + 1}" data-index="${i}">
+                    <span class="result-rank">${i + 1}</span>
+                    <span class="result-name">${c.name}</span>
+                    <span class="result-type">${c.type}</span>
+                    <span class="result-score">h=${c.heuristic.total.toFixed(2)}</span>
+                </div>
+            `).join('');
+
+            // Add click handlers
+            resultsContainer.querySelectorAll('.result-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const index = parseInt(item.dataset.index);
+                    insertCompletion(candidates[index]);
+                });
+            });
+        }
+
+        /**
+         * Update the autocomplete dropdown
+         */
+        function updateDropdown(candidates) {
+            if (!candidates || candidates.length === 0) {
+                autocompleteDropdown.classList.remove('show');
+                return;
+            }
+
+            autocompleteDropdown.innerHTML = candidates.slice(0, 5).map((c, i) => `
+                <div class="autocomplete-item ${i === selectedIndex ? 'selected' : ''}" data-index="${i}">
+                    <span class="name">${c.name}</span>
+                    <span class="type">${c.type}</span>
+                    <span class="score">${c.heuristic.total.toFixed(2)}</span>
+                </div>
+            `).join('');
+
+            autocompleteDropdown.classList.add('show');
+
+            // Add click handlers
+            autocompleteDropdown.querySelectorAll('.autocomplete-item').forEach(item => {
+                item.addEventListener('click', () => {
+                    const index = parseInt(item.dataset.index);
+                    insertCompletion(candidates[index]);
+                });
+            });
+        }
+
+        /**
+         * Insert selected completion into the editor
+         */
+        function insertCompletion(candidate) {
+            const text = codeEditor.value;
+            const cursorPos = codeEditor.selectionStart;
+
+            // Find word boundaries
+            let start = cursorPos;
+            while (start > 0 && /[\w.]/.test(text[start - 1])) {
+                start--;
+            }
+
+            // Replace the current word with the completion
+            const before = text.substring(0, start);
+            const after = text.substring(cursorPos);
+            codeEditor.value = before + candidate.name + after;
+
+            // Set cursor position after the inserted word
+            const newPos = start + candidate.name.length;
+            codeEditor.setSelectionRange(newPos, newPos);
+            codeEditor.focus();
+
+            // Hide dropdown
+            autocompleteDropdown.classList.remove('show');
+
+            // Trigger new search
+            handleInput();
+        }
+
+        /**
+         * Main input handler - runs on every keystroke
+         */
+        function handleInput() {
+            const text = codeEditor.value;
+            const cursorPos = codeEditor.selectionStart;
+
+            // Step 1: Extract current word
+            currentWord = getCurrentWord(text, cursorPos);
+            currentWordEl.textContent = currentWord ? `"${currentWord}"` : '""';
+
+            if (currentWord.length === 0) {
+                autocompleteDropdown.classList.remove('show');
+                updateAlgorithmSteps(0);
+                frontierContainer.innerHTML = '<span style="color: var(--text-secondary); font-style: italic;">Type in the editor to see candidates...</span>';
+                resultsContainer.innerHTML = '<p style="color: var(--text-secondary); font-style: italic; font-size: 13px;">Start typing to see suggestions...</p>';
+                heuristicBreakdown.innerHTML = '<p style="color: var(--text-secondary); font-style: italic; font-size: 13px;">Select a node to see heuristic breakdown</p>';
+                return;
+            }
+
+            // Animate through algorithm steps
+            updateAlgorithmSteps(1);
+
+            // Step 2-5: Run Best-First Search
+            setTimeout(() => {
+                updateAlgorithmSteps(2);
+                searchResults = bestFirstSearch(currentWord);
+
+                setTimeout(() => {
+                    updateAlgorithmSteps(3);
+
+                    setTimeout(() => {
+                        updateAlgorithmSteps(4);
+                        updateFrontier(searchResults.candidates);
+
+                        setTimeout(() => {
+                            updateAlgorithmSteps(5);
+                            updateResults(searchResults.candidates);
+                            updateDropdown(searchResults.candidates);
+
+                            // Show heuristic for best match
+                            if (searchResults.candidates.length > 0) {
+                                showHeuristicBreakdown(searchResults.candidates[0]);
+                            }
+                        }, 100);
+                    }, 100);
+                }, 100);
+            }, 100);
+        }
+
+        /**
+         * Handle keyboard navigation in dropdown
+         */
+        function handleKeydown(e) {
+            if (!autocompleteDropdown.classList.contains('show')) {
+                return;
+            }
+
+            const items = autocompleteDropdown.querySelectorAll('.autocomplete-item');
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+                updateDropdown(searchResults.candidates);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedIndex = Math.max(selectedIndex - 1, 0);
+                updateDropdown(searchResults.candidates);
+            } else if (e.key === 'Tab' || e.key === 'Enter') {
+                e.preventDefault();
+                if (searchResults.candidates[selectedIndex]) {
+                    insertCompletion(searchResults.candidates[selectedIndex]);
+                }
+            } else if (e.key === 'Escape') {
+                autocompleteDropdown.classList.remove('show');
+            }
+        }
+
+        // Event listeners
+        codeEditor.addEventListener('input', handleInput);
+        codeEditor.addEventListener('keyup', handleInput);
+        codeEditor.addEventListener('keydown', handleKeydown);
+        codeEditor.addEventListener('click', handleInput);
+
+        // Hide dropdown when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!codeEditor.contains(e.target) && !autocompleteDropdown.contains(e.target)) {
+                autocompleteDropdown.classList.remove('show');
+            }
+        });
+
+        // Initial state
+        handleInput();
+    </script>
+</body>
+</html>
